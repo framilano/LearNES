@@ -1,3 +1,6 @@
+mod cpu;
+mod memory;
+
 use std::{env, fs};
 
 /**
@@ -23,75 +26,8 @@ fn reset(
 }
 
 /**
-    Read function, used for reading from RAM and ROM
+    Run the loaded program in ROM from the PC instruction
 **/
-fn read(
-    address: u16,
-    ram: &[u8; 0x800],
-    rom: &[u8; 0x8000]
-) -> u8  {
-    let mut actual_address = address;
-
-    //-------------- RAM --------------
-    if actual_address < 0x800 { return ram[actual_address as usize] }
-
-    //NES instructions could still try to address in RAM up to 1FFF, so we apply RAM MIRRORING
-    //to read only the 11 LSB (I have no idea why 1FFF is "max" value for RAM reading in this scenario and why only 11 bits actually count)
-    if actual_address >= 0x800 && actual_address <= 0x1FFF {
-        actual_address &= 0x07FF;     //bitwise operation saving only 11 LSB
-        return ram[actual_address as usize]
-    }
-
-
-    //-------------- ROM --------------
-    if actual_address >= 0x8000 {     //Instruction is asking for address >= 0x8000, we must be in ROM space
-        actual_address &= 0xFFF;      //Removing 12 LSB to start from 0 while reading from ROM
-        return rom[actual_address as usize]
-    }
-
-    1
-}
-
-fn emulate_cpu(
-    ram: &[u8; 0x800],
-    rom: &[u8; 0x8000],
-    program_counter: &mut u16,
-    a: &mut u8,
-    x: &mut u8,
-    y: &mut u8
-) -> bool {
-    let opcode = read(*program_counter, ram, rom);
-    *program_counter += 1;
-
-    let mut cycles = 0; //Determines how many CPU cycles this instruction took to be read
-    match opcode {
-        0x02 => {   //HLT
-            cycles = 1;
-            return true
-        },
-        0xa9 => {   //LDA Immediate
-            *a = read(*program_counter, ram, rom);
-            *program_counter += 1;
-            cycles = 2;
-        },
-        0xa0 => {   //LDY Immediate
-            *y = read(*program_counter, ram, rom);
-            *program_counter += 1;
-            cycles = 2;
-        },
-        0xa2 => {   //LDX Immediate
-            *x = read(*program_counter, ram, rom);
-            *program_counter += 1;
-            cycles = 2;
-        },
-        _ => {
-            println!("Unknown opcode");
-        }
-    }
-
-    false
-}
-
 fn run(
     ram: &[u8; 0x800],
     rom: &[u8; 0x8000],
@@ -102,8 +38,10 @@ fn run(
 ) {
     let mut cpu_halted = false;
     while !cpu_halted {
-        cpu_halted = emulate_cpu(ram, rom, program_counter, a, x, y)
+        cpu_halted = cpu::emulate_cpu(ram, rom, program_counter, a, x, y)
     }
+
+    println!("CPU halted");
 }
 
 fn main() {
