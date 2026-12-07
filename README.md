@@ -8,3 +8,6 @@
 - Loaded the PC with the *Reset Vector* value
 
 #### 2 - Running 1_Example.nes
+- Implemented LDA, LDX and LDY instructions
+
+### 3 - void Write(ushort Address, byte Value)
