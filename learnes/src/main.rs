@@ -52,6 +52,60 @@ fn read(
     1
 }
 
+fn emulate_cpu(
+    ram: &[u8; 0x800],
+    rom: &[u8; 0x8000],
+    program_counter: &mut u16,
+    a: &mut u8,
+    x: &mut u8,
+    y: &mut u8
+) -> bool {
+    let opcode = read(*program_counter, ram, rom);
+    *program_counter += 1;
+
+    let mut cycles = 0; //Determines how many CPU cycles this instruction took to be read
+    match opcode {
+        0x02 => {   //HLT
+            cycles = 1;
+            return true
+        },
+        0xa9 => {   //LDA Immediate
+            *a = read(*program_counter, ram, rom);
+            *program_counter += 1;
+            cycles = 2;
+        },
+        0xa0 => {   //LDY Immediate
+            *y = read(*program_counter, ram, rom);
+            *program_counter += 1;
+            cycles = 2;
+        },
+        0xa2 => {   //LDX Immediate
+            *x = read(*program_counter, ram, rom);
+            *program_counter += 1;
+            cycles = 2;
+        },
+        _ => {
+            println!("Unknown opcode");
+        }
+    }
+
+    false
+}
+
+fn run(
+    ram: &[u8; 0x800],
+    rom: &[u8; 0x8000],
+    program_counter: &mut u16,
+    a: &mut u8,
+    x: &mut u8,
+    y: &mut u8,
+) {
+    let mut cpu_halted = false;
+    while !cpu_halted {
+        cpu_halted = emulate_cpu(ram, rom, program_counter, a, x, y)
+    }
+}
+
 fn main() {
 
     // Parsing ROM file from ARGS
@@ -71,4 +125,5 @@ fn main() {
     reset(&mut rom, &mut program_counter, &args[1]);
 
     // Now we can read ROM instructions
+    run(&ram, &rom, &mut program_counter, &mut a, &mut x , &mut y);
 }
