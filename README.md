@@ -10,6 +10,9 @@
 #### 2 - Running 1_Example.nes
 - Implemented LDA, LDX and LDY instructions
 
-### 3 - void Write(ushort Address, byte Value)
+#### 3 - void Write(ushort Address, byte Value)
 - Implemented Write memory function
 - Implemented STA Zero Page and Absolute
+
+#### 4 - Running 2_ReadWrite.nes
+
