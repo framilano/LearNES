@@ -1,11 +1,10 @@
 mod cpu;
 mod memory;
+mod model;
 
 use std::{env, fs};
 
-/**
-    Load file into ROM
-**/
+/// Loads the specified NES file first byte addresso into PC
 fn reset(
     rom: &mut [u8; 0x8000],
     program_counter: &mut u16,
@@ -25,20 +24,14 @@ fn reset(
     print!("ROM loaded and PC set");
 }
 
-/**
-    Run the loaded program in ROM from the PC instruction
-**/
+/// Run every single ROM instructions until CPU is halted
 fn run(
-    ram: &[u8; 0x800],
-    rom: &[u8; 0x8000],
-    program_counter: &mut u16,
-    a: &mut u8,
-    x: &mut u8,
-    y: &mut u8,
+    memory: &mut model::Memory,
+    cpu_registers: &mut model::CpuRegisters
 ) {
     let mut cpu_halted = false;
     while !cpu_halted {
-        cpu_halted = cpu::emulate_cpu(ram, rom, program_counter, a, x, y)
+        cpu_halted = cpu::emulate_cpu(memory, cpu_registers)
     }
 
     println!("CPU halted");
@@ -49,19 +42,25 @@ fn main() {
     // Parsing ROM file from ARGS
     let args: Vec<String> = env::args().collect();
 
-    // Declaring LearNES fundamental vars
+    // Declaring LearNES CPU registers
 
-    let mut program_counter: u16 = 0;
-    let mut a: u8 = 0;
-    let mut x: u8 = 0;
-    let mut y: u8 = 0;
+    let mut cpu_registers = model::CpuRegisters {
+        pc: 0,
+        a: 0,
+        x: 0,
+        y: 0
+    };
 
-    let mut ram: [u8; 0x800] = [0; 0x800];      // RAM space from $000 to $7FF
-    let mut rom: [u8; 0x8000] = [0; 0x8000];    // ROM space from $8000 to $FFFF
+    // Declaring LearNES memory structures
+
+    let mut memory = model::Memory {
+        ram: [0; 0x800],    // RAM space from $000 to $7FF
+        rom: [0; 0x8000]    // ROM space from $8000 to $FFFF
+    };
 
     // Resetting ROM and setting Program Counter
-    reset(&mut rom, &mut program_counter, &args[1]);
+    reset(&mut memory.rom, &mut cpu_registers.pc, &args[1]);
 
     // Now we can read ROM instructions
-    run(&ram, &rom, &mut program_counter, &mut a, &mut x , &mut y);
+    run(&mut memory, &mut cpu_registers);
 }
