@@ -11,3 +11,5 @@
 - Implemented LDA, LDX and LDY instructions
 
 ### 3 - void Write(ushort Address, byte Value)
+- Implemented Write memory function
+- Implemented STA Zero Page and Absolute
