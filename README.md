@@ -20,3 +20,6 @@
 - Implemented STX and STY, both Zero Page and Absolute
 
 #### 5 - The Status Flags
+- Implemented status flags zero and negative set during Load instructions
+
+#### 6 - Branches
