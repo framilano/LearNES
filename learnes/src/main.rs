@@ -8,6 +8,7 @@ use std::{env, fs};
 fn reset(
     rom: &mut [u8; 0x8000],
     program_counter: &mut u16,
+    flag_interrupt_disable: &mut bool,
     nes_file_path: &String
 ) {
     let mut headered_rom: Vec<u8> = fs::read(nes_file_path).expect("Failed to read NES ROM file");
@@ -20,18 +21,20 @@ fn reset(
     let pch = rom[rom.len() - 3] as u16;
     let pcl = rom[rom.len() - 4] as u16;
 
-    *program_counter = (pch << 8) | pcl;   //We shift high 8 bits and bitwise OR with low, so we obtain the actual address we need to start from
-    print!("ROM loaded and PC set");
+    *program_counter = (pch << 8) | pcl;    //We shift high 8 bits and bitwise OR with low, so we obtain the actual address we need to start from
+    *flag_interrupt_disable = true;         //Recommended by the guide, no idea why
+    println!("ROM loaded and PC set");
 }
 
 /// Run every single ROM instructions until CPU is halted
 fn run(
     memory: &mut model::Memory,
-    cpu_registers: &mut model::CpuRegisters
+    cpu_registers: &mut model::CpuRegisters,
+    status_flags: &mut model::StatusFlags
 ) {
     let mut cpu_halted = false;
     while !cpu_halted {
-        cpu_halted = cpu::emulate_cpu(memory, cpu_registers)
+        cpu_halted = cpu::emulate_cpu(memory, cpu_registers, status_flags)
     }
 
     println!("CPU halted");
@@ -58,9 +61,20 @@ fn main() {
         rom: [0; 0x8000]    // ROM space from $8000 to $FFFF
     };
 
+    // Declaring LearNES status flags
+
+    let mut status_flags = model::StatusFlags {
+        flag_carry: false,
+        flag_zero: false,
+        flag_interrupt_disable: false,
+        flag_decimal: false,
+        flag_overflow: false,
+        flag_negative: false
+    };
+
     // Resetting ROM and setting Program Counter
-    reset(&mut memory.rom, &mut cpu_registers.pc, &args[1]);
+    reset(&mut memory.rom, &mut cpu_registers.pc, &mut status_flags.flag_interrupt_disable, &args[1]);
 
     // Now we can read ROM instructions
-    run(&mut memory, &mut cpu_registers);
+    run(&mut memory, &mut cpu_registers, &mut status_flags);
 }

@@ -1,13 +1,14 @@
 use crate::memory;
 use crate::model;
 
-
 /// Emulate CPU instruction specified at PC pointed address
 pub fn emulate_cpu(
     memory: &mut model::Memory,
-    cpu_registers: &mut model::CpuRegisters
+    cpu_registers: &mut model::CpuRegisters,
+    status_flags: &mut model::StatusFlags
 ) -> bool {
     let opcode = memory::read(cpu_registers.pc, memory);
+
     cpu_registers.pc += 1;
 
     let mut cycles = 0; //Determines how many CPU cycles this instruction took to be read
@@ -22,18 +23,24 @@ pub fn emulate_cpu(
         0xa9 =>     //LDA Immediate (1 operand, load a value directly into A)
         {
             cpu_registers.a = memory::read(cpu_registers.pc, memory);
+            status_flags.flag_zero = cpu_registers.a == 0;
+            status_flags.flag_negative = cpu_registers.a > 127;     //Signed 8 bit, if value is greater than 127 then higher bit is 1, number is negative
             cpu_registers.pc += 1;
             cycles = 2;
         },
         0xa0 =>     //LDY Immediate (1 operand, load a value directly into Y)
         {
             cpu_registers.y = memory::read(cpu_registers.pc, memory);
+            status_flags.flag_zero = cpu_registers.y == 0;
+            status_flags.flag_negative = cpu_registers.y > 127;
             cpu_registers.pc += 1;
             cycles = 2;
         },
         0xa2 =>     //LDX Immediate (1 operand, load a value directly into X)
         {
             cpu_registers.x = memory::read(cpu_registers.pc, memory);
+            status_flags.flag_zero = cpu_registers.x == 0;
+            status_flags.flag_negative = cpu_registers.x > 127;
             cpu_registers.pc += 1;
             cycles = 2;
         },
@@ -41,6 +48,8 @@ pub fn emulate_cpu(
         {
             let operand_address = memory::read(cpu_registers.pc, memory) as u16;
             cpu_registers.a = memory::read(operand_address, memory);
+            status_flags.flag_zero = cpu_registers.a == 0;
+            status_flags.flag_negative = cpu_registers.a > 127;
             cpu_registers.pc += 1;
             cycles = 3;
         },
@@ -52,6 +61,8 @@ pub fn emulate_cpu(
             cpu_registers.pc += 1;
             let target_address = (operand_address_high << 8) | operand_address_low;
             cpu_registers.a = memory::read(target_address, memory);
+            status_flags.flag_zero = cpu_registers.a == 0;
+            status_flags.flag_negative = cpu_registers.a > 127;
             cycles = 4;
         }
 
