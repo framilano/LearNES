@@ -15,4 +15,8 @@
 - Implemented STA Zero Page and Absolute
 
 #### 4 - Running 2_ReadWrite.nes
+- Implemented LDA Zero Page and Absolute
+- Implemente LDX, LDX, both Zero Page and Absolute
+- Implemented STX and STY, both Zero Page and Absolute
 
+#### 5 - The Status Flags
