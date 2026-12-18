@@ -23,3 +23,10 @@
 - Implemented status flags zero and negative set during Load instructions
 
 #### 6 - Branches
+- Implemented Branches instructions
+- Small refactor in opcodes handling, similar operation are now dealt together
+
+#### 7 - Running 3_Branches.nes
+- 3_Branches.nes runs correctly
+
+#### 8 - The Stack

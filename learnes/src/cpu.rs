@@ -20,27 +20,17 @@ pub fn emulate_cpu(
 
         // READING FROM MEMORY (ROM or RAM)
 
-        0xa9 =>     //LDA Immediate (1 operand, load a value directly into A)
+        0xa9 | 0xa0 | 0xa2=>     //LDA/Y/X Immediate (1 operand, load a value directly into A/Y/X)
         {
-            cpu_registers.a = memory::read(cpu_registers.pc, memory);
-            status_flags.flag_zero = cpu_registers.a == 0;
-            status_flags.flag_negative = cpu_registers.a > 127;     //Signed 8 bit, if value is greater than 127 then higher bit is 1, number is negative
-            cpu_registers.pc += 1;
-            cycles = 2;
-        },
-        0xa0 =>     //LDY Immediate (1 operand, load a value directly into Y)
-        {
-            cpu_registers.y = memory::read(cpu_registers.pc, memory);
-            status_flags.flag_zero = cpu_registers.y == 0;
-            status_flags.flag_negative = cpu_registers.y > 127;
-            cpu_registers.pc += 1;
-            cycles = 2;
-        },
-        0xa2 =>     //LDX Immediate (1 operand, load a value directly into X)
-        {
-            cpu_registers.x = memory::read(cpu_registers.pc, memory);
-            status_flags.flag_zero = cpu_registers.x == 0;
-            status_flags.flag_negative = cpu_registers.x > 127;
+            let selected_register = match opcode {
+                0xa9 => &mut cpu_registers.a,
+                0xa0 => &mut cpu_registers.y,
+                0xa2 => &mut cpu_registers.x,
+                _ => panic!("Impossible opcode"),
+            };
+            *selected_register = memory::read(cpu_registers.pc, memory);
+            status_flags.flag_zero = *selected_register == 0;
+            status_flags.flag_negative = *selected_register > 127;     //Signed 8 bit, if value is greater than 127 then higher bit is 1, number is negative
             cpu_registers.pc += 1;
             cycles = 2;
         },
@@ -68,56 +58,59 @@ pub fn emulate_cpu(
 
         // WRITING INTO RAM
 
-        0x85 =>     //STA Zero Page  (1 operand, stores A at the address specified in the operand)
+        0x85 | 0x86 | 0x84 =>     //STA/X/Y Zero Page  (1 operand, stores A/X/Y at the address specified in the operand)
         {
             let operand_address = memory::read(cpu_registers.pc, memory);
             cpu_registers.pc += 1;
-            memory::write(cpu_registers.a, operand_address as u16, &mut memory.ram);
+            let selected_register = match opcode {
+                0x85 => cpu_registers.a,
+                0x86 => cpu_registers.x,
+                0x84 => cpu_registers.y,
+                _ => panic!("Impossible opcode"),
+            };
+            memory::write(selected_register, operand_address as u16, &mut memory.ram);
             cycles = 3;
         },
-        0x8d =>     //STA Absolute (2 operands, stores A at the address built with high and low bytes specified as operands)
+        0x8d | 0x8e | 0x8c =>     //STA/X/Y Absolute (2 operands, stores A/X/Y at the address built with high and low bytes specified as operands)
         {
             let operand_address_low = memory::read(cpu_registers.pc, memory) as u16;
             cpu_registers.pc += 1;
             let operand_address_high = memory::read(cpu_registers.pc, memory) as u16;
             cpu_registers.pc += 1;
             let target_address = (operand_address_high << 8) | operand_address_low;
-            memory::write(cpu_registers.a, target_address, &mut memory.ram);
+            let selected_register = match opcode {
+                0x8d => cpu_registers.a,
+                0x8e => cpu_registers.x,
+                0x8c => cpu_registers.y,
+                _ => panic!("Impossible opcode"),
+            };
+            memory::write(selected_register, target_address, &mut memory.ram);
             cycles = 4; // 1 opcode read, 2 memory read and 1 memory write
         }
-        0x86 =>     //STX Zero Page  (1 operand, stores X at the address specified in the operand)
+
+        // BRANCHING
+
+        0xd0 | 0x10 | 0x30 | 0xf0 =>     //BNE (Branch on Not Equal), BPL (Branch on Plus), BMI (Branch on Minus), BEQ (Branch on Equal)
         {
-            let operand_address = memory::read(cpu_registers.pc, memory);
+            let offset = memory::read(cpu_registers.pc, memory) as i8;    //Casting as signed int due to offset being both negative or positive
             cpu_registers.pc += 1;
-            memory::write(cpu_registers.x, operand_address as u16, &mut memory.ram);
-            cycles = 3;
-        },
-        0x8e =>     //STX Absolute (2 operands, stores X at the address built with high and low bytes specified as operands)
-        {
-            let operand_address_low = memory::read(cpu_registers.pc, memory) as u16;
-            cpu_registers.pc += 1;
-            let operand_address_high = memory::read(cpu_registers.pc, memory) as u16;
-            cpu_registers.pc += 1;
-            let target_address = (operand_address_high << 8) | operand_address_low;
-            memory::write(cpu_registers.x, target_address, &mut memory.ram);
-            cycles = 4; // 1 opcode read, 2 memory read and 1 memory write
-        }
-        0x84 =>     //STY Zero Page  (1 operand, stores Y at the address specified in the operand)
-        {
-            let operand_address = memory::read(cpu_registers.pc, memory);
-            cpu_registers.pc += 1;
-            memory::write(cpu_registers.y, operand_address as u16, &mut memory.ram);
-            cycles = 3;
-        },
-        0x8c =>     //STY Absolute (2 operands, stores Y at the address built with high and low bytes specified as operands)
-        {
-            let operand_address_low = memory::read(cpu_registers.pc, memory) as u16;
-            cpu_registers.pc += 1;
-            let operand_address_high = memory::read(cpu_registers.pc, memory) as u16;
-            cpu_registers.pc += 1;
-            let target_address = (operand_address_high << 8) | operand_address_low;
-            memory::write(cpu_registers.y, target_address, &mut memory.ram);
-            cycles = 4; // 1 opcode read, 2 memory read and 1 memory write
+            let high_pc = cpu_registers.pc & 0xFF00; //Saving highest byte
+            if  (opcode == 0xd0 && !status_flags.flag_zero) ||
+                (opcode == 0x10 && !status_flags.flag_negative) ||
+                (opcode == 0x30 && status_flags.flag_negative) ||
+                (opcode == 0xf0 && status_flags.flag_zero) {
+                    cpu_registers.pc = (cpu_registers.pc as isize + offset as isize) as u16;
+                    cycles = 3;
+
+                    //if the branching causes the PC high byte to be modified, then the NES CPU will take an additional cycle to complete the instruction
+                    let post_branching_high_pc = cpu_registers.pc & 0xFF00;
+                    if post_branching_high_pc != high_pc {
+                        println!("Modified PC high byte!");
+                        cycles += 1;
+                    }
+            } else {
+                cycles = 2;
+            }
         }
         _ => {
             println!("Unknown opcode");
